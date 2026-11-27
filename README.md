@@ -18,6 +18,7 @@ All three run with one Sarvam API key, through the Sarvam plugin for LiveKit.
 | --- | --- |
 | `agent.py` | The agent from Section 3 of the post, on default latency settings |
 | `agent_tuned.py` | The same agent with per-turn timing (Appendix A) and lower latency settings (Appendix B) |
+| [`APPENDIX.md`](APPENDIX.md) | The post's appendices: measuring the wait, the five latency changes in detail, and sending only speech to cut the STT bill |
 | `requirements.txt` | LiveKit Agents with the Sarvam plugin, pinned to 1.9.0 |
 | `.env.example` | The environment variables the agent reads |
 
