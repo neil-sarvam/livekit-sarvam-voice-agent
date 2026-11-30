@@ -46,7 +46,7 @@ async def entrypoint(ctx: agents.JobContext):
             mode="codemix",
             vad_min_silence_ms=SILENCE_WINDOW_MS,
         ),
-        llm=sarvam.LLM(model="gemma4"),
+        llm=sarvam.LLM(model="sarvam-105b-conversations"),
         tts=tts,
         vad=None,
         turn_handling={

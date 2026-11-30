@@ -7,7 +7,7 @@ This is the code from the blog post *Build a voice agent on LiveKit with Sarvam*
 | Stage | Sarvam model | In the code |
 | --- | --- | --- |
 | Speech-to-text | Saaras v4, realtime | `sarvam.STTRealtime(model="saaras:v4", mode="codemix")` |
-| LLM | Gemma 4, served by Sarvam | `sarvam.LLM(model="gemma4")` |
+| LLM | Sarvam 105B, conversation model | `sarvam.LLM(model="sarvam-105b-conversations")` |
 | Text-to-speech | Bulbul v4 Flash | `sarvam.TTS(model="bulbul:v4-flash", speaker="shubh_enhi_banking")` |
 
 All three run with one Sarvam API key, through the Sarvam plugin for LiveKit.

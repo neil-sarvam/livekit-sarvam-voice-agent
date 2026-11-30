@@ -79,7 +79,7 @@ async def entrypoint(ctx: agents.JobContext):
             model="saaras:v4", language="hi-IN", stream_type="fast", mode="codemix"
             # saaras:v4 also accepts keyterms=[...] to bias names and brands, e.g. "Sahaj Finance".
         ),
-        llm=sarvam.LLM(model="gemma4"),
+        llm=sarvam.LLM(model="sarvam-105b-conversations"),
         tts=tts,
         vad=None,  # Sarvam's server-side VAD ends each turn.
         turn_handling={"turn_detection": "stt"},

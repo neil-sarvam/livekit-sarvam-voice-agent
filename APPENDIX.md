@@ -26,7 +26,7 @@ def on_item(ev):
         )
 ```
 
-For each agent reply, the handler prints `e2e`, the total wait as LiveKit measures it, along with `llm_ttft`, how long Gemma 4 took to start writing, and `tts_ttfb`, how long Bulbul took to start speaking. For each caller turn, it prints `end_of_turn_delay`, how long LiveKit waited before ending the turn, which includes its 0.5 second endpointing delay, and `transcription_delay`, how long the final transcript took.
+For each agent reply, the handler prints `e2e`, the total wait as LiveKit measures it, along with `llm_ttft`, how long Sarvam 105B took to start writing, and `tts_ttfb`, how long Bulbul took to start speaking. For each caller turn, it prints `end_of_turn_delay`, how long LiveKit waited before ending the turn, which includes its 0.5 second endpointing delay, and `transcription_delay`, how long the final transcript took.
 
 These numbers miss part of the wait. LiveKit starts its clock when Sarvam signals that the caller has stopped speaking, but Sarvam only sends that signal after its silence window, 1 second of quiet by default. So the caller waits longer than `e2e` shows. To measure what the caller actually hears, record calls and time each turn from the caller's last word to the agent's first sound.
 
@@ -64,7 +64,7 @@ session = AgentSession(
 
 **4. Use an LLM that starts answering fast.** For voice, the number that matters is time to first token (TTFT). Text-to-speech starts speaking the first sentence while the rest is still being written, so how fast the rest arrives matters less. Avoid models that reason before answering, or turn reasoning off.
 
-- On the demo, `gemma4` started answering in about 160 ms at the median and about 300 ms at the 90th percentile.
+- On the demo, `sarvam-105b-conversations` started answering in about 155 ms at the median and about 200 ms at the 90th percentile.
 - Look at the slow turns, not just the median. Callers remember those turns.
 - Keep the prompt and history short, and put the fixed part of the prompt first so prompt caching can help.
 - Send easy turns, such as a simple confirmation, to a faster model.
