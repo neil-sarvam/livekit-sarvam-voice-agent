@@ -11,7 +11,26 @@ from livekit.plugins import sarvam
 load_dotenv()
 
 # Used when the job carries no metadata, for example in console mode.
-MOCK_BORROWER = {"first_name": "Ghanshyam", "emi_inr": "4,257", "due_date": "5 November"}
+MOCK_BORROWER = {
+    "first_name": "Ghanshyam",
+    "emi_inr": "4,257",
+    "due_date": f"{datetime.date.today() + datetime.timedelta(days=7):%d %B}",
+}
+
+
+HINDI_DAYS = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
+
+
+def date_context(today: datetime.date) -> str:
+    """Today and the next 14 days, so the LLM looks up a spoken date instead of computing it."""
+    hindi = {1: " (कल)", 2: " (परसों)"}
+    days = "; ".join(
+        f"{today + datetime.timedelta(days=i):%A %d %B %Y}{hindi.get(i, '')}" for i in range(1, 15)
+    )
+    return (
+        f"Today is {today:%A, %d %B %Y}. The next 14 days are: {days}. "
+        "When the caller names a day, take its date from this list. "
+    )
 
 
 class EmiAgent(Agent):
@@ -21,8 +40,8 @@ class EmiAgent(Agent):
             instructions=(
                 "You are Rohit, an automated assistant calling for Sahaj Finance, a lender. "
                 "You are a man: in Hindi, use masculine forms. "
-                f"Today is {datetime.date.today():%d %B %Y}. "
-                f"You are calling {borrower['first_name']} about an EMI of ₹{borrower['emi_inr']} "
+                + date_context(datetime.date.today())
+                + f"You are calling {borrower['first_name']} about an EMI of ₹{borrower['emi_inr']} "
                 f"due on {borrower['due_date']}. "
                 f"You have already greeted them and asked if you are speaking with {borrower['first_name']} ji. "
                 "Don't introduce yourself again. "
@@ -44,16 +63,37 @@ class EmiAgent(Agent):
         )
 
     @function_tool()
-    async def record_promise_to_pay(self, context: RunContext, date: str) -> str:
+    async def record_promise_to_pay(
+        self, context: RunContext, date: str, weekday: str | None = None
+    ) -> str:
         """Record the date the borrower promised to pay the EMI.
 
         Args:
             date: The promised payment date as YYYY-MM-DD.
+            weekday: Only if the caller said a day of the week, such as "शुक्रवार" or
+                "next Tuesday": that day in English, e.g. "Friday". Leave it empty for
+                "कल", "परसों" or a date such as "दस तारीख".
         """
         context.disallow_interruptions()  # this tool writes data, so let it finish
+        try:
+            promised = datetime.date.fromisoformat(date)
+        except ValueError:
+            return "That date wasn't valid. Ask the caller for the date again."
+        if promised < datetime.date.today():
+            return f"{promised:%A, %d %B} has already passed. Ask for a date from today on."
+        if weekday and weekday.strip().lower() != f"{promised:%A}".lower():
+            # The LLM picked a date that isn't on the day the caller said: nothing is saved.
+            return (
+                f"Not saved: {promised:%d %B} is a {promised:%A}, not a {weekday}. "
+                "Take the right date from the list and call this tool again."
+            )
         # Save the promise to your system here.
-        # The return value steers the next reply, so it says what to do next.
-        return "Saved. Confirm the date back in one short sentence, then ask if there is anything else."
+        # The return value steers the next reply. Saying the day back lets the caller correct it.
+        day = f"{HINDI_DAYS[promised.weekday()]}, {promised.day} {promised:%B}"
+        return (
+            f"Saved. Say the day and date back exactly as '{day}' in one short sentence, "
+            "then ask if there is anything else."
+        )
 
 
 server = AgentServer()
