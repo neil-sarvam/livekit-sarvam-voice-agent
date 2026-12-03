@@ -73,7 +73,7 @@ session = AgentSession(
 
 ## Appendix C: Cut your STT bill by sending only speech
 
-This change doesn't make the agent faster. It lowers what you pay for speech-to-text.
+This is an experimental setup on LiveKit that can help you save on speech-to-text cost. It doesn't make the agent faster.
 
 Sarvam bills for every second of audio you send, and by default LiveKit streams the caller's audio for the whole call, silences included. On a real call the caller is quiet for much of the time, for example whenever the agent is speaking, so a good share of what you pay for is silence.
 
