@@ -35,7 +35,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(BLOG_REPO / ".env")
 from livekit import rtc  # noqa: E402
-from livekit.agents import AgentSession, stt  # noqa: E402
+from livekit.agents import AgentSession, llm, stt  # noqa: E402
 from livekit.agents.llm import ChatMessage  # noqa: E402
 from livekit.agents.utils import http_context  # noqa: E402
 from livekit.agents.voice import io  # noqa: E402
@@ -157,10 +157,37 @@ class RealtimeSink(io.AudioOutput):
             self.last_audio = time.time()
 
 
+class IdSTT(sarvam.STTRealtime):
+    """STTRealtime that keeps its streams, to read Sarvam's request and session ids afterwards."""
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.opened: list = []
+
+    def stream(self, **kwargs):
+        s = super().stream(**kwargs)
+        self.opened.append((time.time(), s))
+        return s
+
+
+class IdTTS(sarvam.TTS):
+    """sarvam.TTS that keeps each synthesis stream, to read its client and server request ids."""
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.opened: list = []
+
+    def stream(self, **kwargs):
+        s = super().stream(**kwargs)
+        self.opened.append((time.time(), s))
+        return s
+
+
 class TeedAgent(blog.EmiAgent):
-    """The blog's EmiAgent, unchanged, plus a recorder of STT events."""
+    """The blog's EmiAgent, unchanged, plus recorders of STT events and LLM completion ids."""
 
     events: list = []
+    llm_calls: list = []
 
     async def stt_node(self, audio, model_settings):
         async for ev in blog.EmiAgent.default.stt_node(self, audio, model_settings):
@@ -169,6 +196,15 @@ class TeedAgent(blog.EmiAgent):
                 TeedAgent.events.append({"wall": time.time(), "type": ev.type.value,
                                          "text": alt.text if alt else None})
             yield ev
+
+    async def llm_node(self, chat_ctx, tools, model_settings):
+        # One row per LLM request: when it started, Sarvam's completion id, first-chunk time.
+        call = {"wall": time.time(), "id": None, "first_chunk": None}
+        TeedAgent.llm_calls.append(call)
+        async for chunk in blog.EmiAgent.default.llm_node(self, chat_ctx, tools, model_settings):
+            if isinstance(chunk, llm.ChatChunk) and call["id"] is None:
+                call["id"], call["first_chunk"] = chunk.id, time.time()
+            yield chunk
 
 
 async def wait_agent_done(session_state: dict, sink: RealtimeSink, since: float, timeout: float) -> bool:
@@ -202,7 +238,7 @@ async def main(a) -> dict:
         lines = lines[: a.max_lines]
 
     cfg = CONFIGS[a.config]
-    tts = sarvam.TTS(target_language_code="hi-IN", model="bulbul:v4-flash", speaker="shubh_enhi_banking",
+    tts = IdTTS(target_language_code="hi-IN", model="bulbul:v4-flash", speaker="shubh_enhi_banking",
                      speech_sample_rate=SR_TTS, output_audio_codec="linear16")
     tts.prewarm()
     stt_kwargs = dict(model="saaras:v4", language="hi-IN", stream_type=cfg["stream_type"], mode="codemix")
@@ -211,7 +247,8 @@ async def main(a) -> dict:
     turn_handling = {"turn_detection": "stt"}
     if cfg["min_delay"] is not None:
         turn_handling["endpointing"] = {"min_delay": cfg["min_delay"]}
-    session = AgentSession(stt=sarvam.STTRealtime(**stt_kwargs), llm=sarvam.LLM(model=a.llm), tts=tts,
+    stt_ = IdSTT(**stt_kwargs)
+    session = AgentSession(stt=stt_, llm=sarvam.LLM(model=a.llm), tts=tts,
                            vad=None, turn_handling=turn_handling)
 
     state = {"agent": "initializing"}
@@ -236,6 +273,7 @@ async def main(a) -> dict:
             tool_calls.append({"wall": time.time(), "name": c.name, "args": c.arguments})
 
     TeedAgent.events = []
+    TeedAgent.llm_calls = []
     src = ReactiveInput(sr)
     sink = RealtimeSink()
     session.input.audio = src
@@ -260,6 +298,10 @@ async def main(a) -> dict:
     src.close()
 
     t0 = src.t0
+
+    def in_turn(w: float, k: int) -> bool:
+        nxt = turns[k + 1]["start"] if k + 1 < len(turns) else float("inf")
+        return turns[k]["start"] <= w < nxt
     rel = lambda w: None if w is None else round(w - t0, 3)  # noqa: E731
     row = {
         "exp": "blog_e2e", "config": a.config, "config_detail": {**cfg, "llm": a.llm, "mode": "codemix", "vad": None,
@@ -270,13 +312,29 @@ async def main(a) -> dict:
         "livekit_plugins_sarvam": md.version("livekit-plugins-sarvam"),
         "max_loop_lag_ms": round(stats["max_loop_lag_ms"], 1), "opener_ok": opener_ok,
         "turns": [{**t, "start": rel(t["start"]), "end": rel(t["end"]), "first_sound": rel(t["first_sound"]),
-                   "response_ms": None if t["first_sound"] is None else round((t["first_sound"] - t["end"]) * 1000)}
-                  for t in turns],
+                   "response_ms": None if t["first_sound"] is None else round((t["first_sound"] - t["end"]) * 1000),
+                   # requests started between this line's last word and the next line (preemptive
+                   # LLM calls that LiveKit discarded included; a tool turn has two LLM calls)
+                   "llm_completion_ids": [c["id"] for c in TeedAgent.llm_calls
+                                          if in_turn(c["wall"], k)],
+                   "tts_request_ids": [getattr(st, "_server_request_id", None) for w, st in tts.opened
+                                       if in_turn(w, k)]}
+                  for k, t in enumerate(turns)],
         "stt_events": [[rel(e["wall"]), e["type"], e["text"]] for e in TeedAgent.events],
         "user_commits": [[rel(c["wall"]), c["text"], c["metrics"]] for c in items if c["role"] == "user"],
         "agent_items": [[rel(c["wall"]), c["text"], c["metrics"]] for c in items if c["role"] == "assistant"],
         "tool_calls": [[rel(c["wall"]), c["name"], c["args"]] for c in tool_calls],
         "sound_starts": [rel(t) for t in sink.starts],
+        # Sarvam request ids, so each turn can be matched to Sarvam's logs. The STT is one realtime
+        # connection per call; LLM and TTS ids are per request, with the time each started.
+        "sarvam_ids": {
+            "stt": [{"opened": rel(w), "request_id": getattr(s, "_request_id", None) or None,
+                     "session_id": getattr(s, "_session_id", None) or None} for w, s in stt_.opened],
+            "llm": [{"start": rel(c["wall"]), "first_chunk": rel(c["first_chunk"]), "completion_id": c["id"]}
+                    for c in TeedAgent.llm_calls],
+            "tts": [{"start": rel(w), "client_request_id": getattr(s, "_client_request_id", None),
+                     "server_request_id": getattr(s, "_server_request_id", None)} for w, s in tts.opened],
+        },
     }
     out_dir = BENCH / "results" / dt.date.today().isoformat()
     out_dir.mkdir(parents=True, exist_ok=True)
