@@ -5,7 +5,9 @@
 All takes are reported; --max-lag adds a second table with only takes under that loop lag.
 """
 import argparse
+import collections
 import json
+import re
 import sys
 from collections import defaultdict
 
@@ -82,6 +84,50 @@ def table(rows, title):
         print()
 
 
+LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'.-]*")
+PUNCT = re.compile(r"[।?!,.]")
+# number words the caller scripts say; codemix writes them as digits
+NUMBER_WORDS = re.compile(r"\d|तीन|पाँच|पांच|सात|आठ|दस|बारह|पंद्रह|बीस")
+
+
+def codemix_check(rows) -> list[str]:
+    """Is Sarvam formatting codemix finals? Counts, per config, against each line's script text:
+    English words written in Latin, lines with numbers that come back with digits, and finals that
+    are punctuated. Returns one failure message per config below half on any of the three."""
+    stats = defaultdict(lambda: collections.Counter())
+    for r in rows:
+        if (r.get("config_detail") or {}).get("mode") != "codemix":
+            continue
+        turns, commits = r["turns"], r["user_commits"]
+        for k, t in enumerate(turns):
+            nxt = turns[k + 1]["start"] if k + 1 < len(turns) else 1e9
+            final = " ".join(c[1] or "" for c in commits if t["start"] < c[0] < nxt)
+            if not final:
+                continue
+            c = stats[r["config"]]
+            ref_latin = len(LATIN_WORD.findall(t["text"]))
+            c["latin_ref"] += ref_latin
+            c["latin_got"] += min(ref_latin, len(LATIN_WORD.findall(final)))
+            if NUMBER_WORDS.search(t["text"]):
+                c["num_ref"] += 1
+                c["num_got"] += bool(re.search(r"\d", final))
+            c["punct_ref"] += 1
+            c["punct_got"] += bool(PUNCT.search(final))
+    fails = []
+    print("\n## Codemix formatting of Sarvam's finals\n")
+    print("| Config | English words in Latin | Numbers as digits | Punctuated finals |")
+    print("| --- | --- | --- | --- |")
+    for cfg, c in sorted(stats.items()):
+        cells = []
+        for key, label in (("latin", "English in Latin"), ("num", "digits"), ("punct", "punctuation")):
+            ref, got = c[f"{key}_ref"], c[f"{key}_got"]
+            cells.append(f"{got}/{ref}")
+            if ref and got / ref < 0.5:
+                fails.append(f"{cfg}: {label} {got}/{ref}")
+        print(f"| {cfg} | " + " | ".join(cells) + " |")
+    return fails
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
@@ -91,6 +137,13 @@ def main():
     table(rows, "All takes")
     ok = [r for r in rows if r["max_loop_lag_ms"] <= a.max_lag]
     table(ok, f"Takes with loop lag <= {a.max_lag:.0f} ms ({len(ok)} of {len(rows)})")
+    fails = codemix_check(rows)
+    if fails:
+        # Without formatting, Sarvam returns finals ~200 ms sooner, so the reply times above
+        # would be too low. Fail rather than report them.
+        print("\nFAIL: Sarvam returned unformatted codemix finals, so these timings don't measure "
+              "the normal path: " + "; ".join(fails), file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
