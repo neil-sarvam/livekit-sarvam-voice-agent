@@ -56,10 +56,11 @@ class EmiAgent(Agent):
         )
 
     async def on_enter(self) -> None:
-        # A fixed opener: no LLM call before the first word, and the disclosure is always said.
+        # A fixed opener: no LLM call before the first word, and the disclosure can't be interrupted.
         self.session.say(
             "नमस्ते, मैं Sahaj Finance का automated assistant Rohit बोल रहा हूँ। "
-            f"क्या मेरी बात {self.borrower['first_name']} जी से हो रही है?"
+            f"क्या मेरी बात {self.borrower['first_name']} जी से हो रही है?",
+            allow_interruptions=False,
         )
 
     @function_tool()

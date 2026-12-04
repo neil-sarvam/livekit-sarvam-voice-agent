@@ -33,10 +33,10 @@ pip install -r requirements.txt
 cp .env.example .env             # then set SARVAM_API_KEY
 ```
 
-Install the LiveKit CLI once:
+Install the LiveKit CLI once. `lk agent console` needs version 2.16.4 or later:
 
 ```bash
-brew install livekit-cli                       # macOS
+brew install livekit-cli                       # macOS (or brew upgrade livekit-cli)
 curl -sSL https://get.livekit.io/cli | bash    # Linux
 winget install LiveKit.LiveKitCLI              # Windows
 ```
