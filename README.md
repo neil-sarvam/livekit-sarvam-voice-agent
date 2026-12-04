@@ -19,7 +19,7 @@ All three run with one Sarvam API key, through the Sarvam plugin for LiveKit.
 | `agent.py` | The agent from Section 3 of the post, on default latency settings |
 | `agent_tuned.py` | The same agent with per-turn timing (Appendix A) and lower latency settings (Appendix B) |
 | [`APPENDIX.md`](APPENDIX.md) | The post's appendices: measuring the wait, the five latency changes in detail, and sending only speech to cut the STT bill |
-| `requirements.txt` | LiveKit Agents with the Sarvam plugin, pinned to 1.9.0 |
+| `requirements.txt` | LiveKit Agents with the Sarvam plugin, pinned to 1.9.1 |
 | `.env.example` | The environment variables the agent reads |
 
 ## Setup
@@ -82,7 +82,7 @@ LiveKit's `e2e_latency` starts when Sarvam signals the end of speech, which is a
 
 ## Versions
 
-Tested on `livekit-agents[sarvam]==1.9.0`. The LiveKit Agents 2.0 beta renames `AgentSession`, so this code needs changes to run there.
+Tested on `livekit-agents[sarvam]==1.9.1`. The LiveKit Agents 2.0 beta renames `AgentSession` to `VoiceSession`, so this code needs changes to run there.
 
 ## License
 
