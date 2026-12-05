@@ -73,7 +73,7 @@ session = AgentSession(
 
 ## Appendix C: Cut your STT bill by sending only speech
 
-This is an experimental setup on LiveKit that can help you save on speech-to-text cost. It doesn't make the agent faster.
+This is an experimental setup on LiveKit that can help you save on speech-to-text cost. It doesn't make the agent faster. A LiveKit clock bug that affected it is fixed on `main` ([livekit/agents#8806](https://github.com/livekit/agents/pull/8806), merged 3 Dec 2026) but isn't in a release yet, so treat it as experimental until the next `livekit-agents` release.
 
 Sarvam bills for every second of audio you send, and by default LiveKit streams the caller's audio for the whole call, silences included. On a real call the caller is quiet for much of the time, for example whenever the agent is speaking, so a good share of what you pay for is silence.
 
@@ -163,4 +163,4 @@ session = AgentSession(
 await session.start(agent=EmiAgent(vad), room=ctx.room)
 ```
 
-Set the hangover with Sarvam's silence window in mind. Sarvam only ends the turn after it hears more silence than its window, 1 second by default on saaras:v4. The local VAD waits 0.25 seconds before it reports the end of speech, and the hangover adds 0.9 seconds, so Sarvam hears 1.15 seconds of silence, which clears the window. If you shortened `vad_min_silence_ms` in Appendix B, you can shorten the hangover too. To see the saving, compare the STT audio duration reported in `session_usage_updated` with the length of the call. On two scripted calls of 72 and 77 seconds, the gate cut the audio billed by Sarvam by 55 to 60%.
+Set the hangover with Sarvam's silence window in mind. Sarvam only ends the turn after it hears more silence than its window, 1 second by default on saaras:v4. The local VAD waits 0.25 seconds before it reports the end of speech, and the hangover adds 0.9 seconds, so Sarvam hears 1.15 seconds of silence, which clears the window. If you shortened `vad_min_silence_ms` in Appendix B, you can shorten the hangover too. To see the saving, compare the STT audio duration reported in `session_usage_updated` with the length of the call. On two scripted calls of 72 and 77 seconds, the gate cut the audio sent to Sarvam by 55 to 60%. We haven't yet confirmed that saving on a Sarvam bill.

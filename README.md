@@ -24,7 +24,7 @@ All three run with one Sarvam API key, through the Sarvam plugin for LiveKit.
 
 ## Setup
 
-You need Python 3.10 or later, the [LiveKit CLI](https://docs.livekit.io/home/cli/) and a [Sarvam API key](https://dashboard.sarvam.ai). Realtime speech-to-text needs a key with realtime access.
+You need Python 3.10 or later, the [LiveKit CLI](https://docs.livekit.io/home/cli/) and a [Sarvam API key](https://dashboard.sarvam.ai).
 
 ```bash
 python -m venv .venv
