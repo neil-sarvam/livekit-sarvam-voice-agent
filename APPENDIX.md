@@ -30,7 +30,7 @@ For each agent reply, the handler prints `e2e`, the total wait as LiveKit measur
 
 These numbers miss part of the wait. LiveKit starts its clock when Sarvam signals that the caller has stopped speaking, but Sarvam only sends that signal after its silence window, 1 second of quiet by default. So the caller waits longer than `e2e` shows. To measure what the caller actually hears, record calls and time each turn from the caller's last word to the agent's first sound.
 
-The same gap is why a fast STT doesn't guarantee a fast agent. STT speed is usually quoted as the time from when the caller starts speaking to the first partial transcript, and Sarvam's realtime endpoint, in fast mode, returns that first text about 0.8 s after speech begins. The caller never notices that number. What they notice is the wait after they stop talking, and that wait always includes the silence window, because the STT can't say they have finished until the window closes. Figure 5 shows the two clocks side by side.
+The same gap is why a fast STT doesn't guarantee a fast agent. STT speed is usually quoted as the time from when the caller starts speaking to the first partial transcript, and Sarvam's realtime endpoint, in fast mode, returns that first text about 0.9 s after speech begins. The caller never notices that number. What they notice is the wait after they stop talking, and that wait always includes the silence window, because the STT can't say they have finished until the window closes. Figure 5 shows the two clocks side by side.
 
 ![Figure 5](figures/figure-5.png)
 
@@ -64,7 +64,7 @@ session = AgentSession(
 
 **4. Use an LLM that starts answering fast.** For voice, the number that matters is time to first token (TTFT). Text-to-speech starts speaking the first sentence while the rest is still being written, so how fast the rest arrives matters less. Avoid models that reason before answering, or turn reasoning off.
 
-- On the demo, `sarvam-105b-conversations` started answering in about 155 ms at the median and about 200 ms at the 90th percentile.
+- On the demo, `sarvam-105b-conversations` started answering in about 125 ms at the median and about 150 ms at the 90th percentile.
 - Look at the slow turns, not just the median. Callers remember those turns.
 - Keep the prompt and history short, and put the fixed part of the prompt first so prompt caching can help.
 - Send easy turns, such as a simple confirmation, to a faster model.

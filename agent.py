@@ -82,7 +82,10 @@ class EmiAgent(Agent):
             return "That date wasn't valid. Ask the caller for the date again."
         if promised < datetime.date.today():
             return f"{promised:%A, %d %B} has already passed. Ask for a date from today on."
-        if weekday and weekday.strip().lower() != f"{promised:%A}".lower():
+        weekday = (weekday or "").strip()
+        if weekday.lower() in ("null", "none"):
+            weekday = ""  # some LLMs send the string "null" for an empty argument
+        if weekday and weekday.lower() != f"{promised:%A}".lower():
             # The LLM picked a date that isn't on the day the caller said: nothing is saved.
             return (
                 f"Not saved: {promised:%d %B} is a {promised:%A}, not a {weekday}. "

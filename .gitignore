@@ -3,4 +3,5 @@
 __pycache__/
 *.pyc
 bench/callers/
-bench/results/
+bench/results/*
+!bench/results/2026-12-04/

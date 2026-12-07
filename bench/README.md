@@ -2,6 +2,8 @@
 
 The harness behind the post's reply-time numbers (Table 1, Table 2 and Figure 4). It plays scripted caller audio into a real `AgentSession` running `agent.py`'s `EmiAgent`, with Sarvam STT, LLM and TTS, and times each reply as the caller would hear it.
 
+The post's numbers come from `bench/results/2026-12-04/` (240 caller turns on livekit-agents 1.9.1).
+
 **Reply time** runs from the caller's last voiced sample to the agent's first audio frame. A real-time sink plays the agent's audio. The caller waits for the opener, then says each line 0.8 s after the agent goes quiet. Input arrives in 10 ms frames, each delivered once its 10 ms has passed, as from a microphone.
 
 | Config | Settings |
